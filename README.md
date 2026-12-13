@@ -1,57 +1,36 @@
 # OpenDisplay 4
 
-Экспериментальный нативный ресивер OpenDisplay для **iPhone 4 с jailbreak и iOS 6.x**.
-Objective-C, UIKit, старый VideoToolbox и OpenGL ES 2. Без Swift, Metal и современных системных API.
+An experimental native OpenDisplay receiver for the **jailbroken iPhone 4 running iOS 6.x**. Built with Objective-C, UIKit, legacy VideoToolbox, and OpenGL ES 2. No Swift, Metal, or modern system APIs.
 
-На iPhone3,1 / iOS 6.1.3 приложение принимает и отрисовывает **960×640 / 60 FPS**.
-Декодированные BGRA-кадры передаются в OpenGL ES 2 через CoreVideo texture cache,
-без копирования на CPU и без уменьшения разрешения. В 30-секундном тесте получены
-и декодированы все 1800 кадров; установившийся вывод составил 58.7–60.0 FPS.
-Это измерения данного устройства: ровно 60 новых кадров каждую секунду не гарантируются.
-Статичный рабочий стол может передаваться реже, потому что официальный отправитель
-захватывает изменения экрана. Официальный Mac-отправитель менять не нужно.
+On an iPhone3,1 running iOS 6.1.3, the app receives and renders **960×640 video with a 60 FPS target**. Decoded BGRA frames are passed to OpenGL ES 2 through the CoreVideo texture cache without copying them on the CPU or reducing the resolution. In a 30-second test, the receiver decoded all 1,800 frames it received, with a steady-state presentation rate of 58.7–60.0 FPS. These measurements apply to the tested device and do not guarantee exactly 60 new frames every second. A static desktop may update less often because the official sender captures screen changes. The official Mac sender works without modification.
 
-## Использование
+## Usage
 
-1. Открой **OpenDisplay 4** на iPhone. Ресивер включается автоматически.
-2. Подключи телефон кабелем или держи его и Mac в одной локальной сети.
-3. Выбери **iPhone 4** в официальном OpenDisplay на Mac.
+1. Open **OpenDisplay 4** on the iPhone. The receiver starts automatically.
+2. Connect the iPhone by cable, or connect it and the Mac to the same local network.
+3. Select **iPhone 4** in the official OpenDisplay app on the Mac.
 
-Экран ожидания **Ready to connect** оформлен в стиле iOS 6. Меню, переключателей
-качества и кнопок поверх трансляции нет. После отключения Mac приложение возвращается
-к ожиданию и продолжает принимать подключения. После возврата из фона ресивер запускается сам.
-Пока приложение открыто, автоматическая блокировка экрана отключена.
-При уходе на домашний экран или блокировке приложение нормально завершается.
-На iOS 6 это освобождает системный кеш OpenGL перед приостановкой; следующее открытие
-автоматически запускает новый ресивер. Работа в фоне не запрашивалась.
+The **Ready to connect** screen follows the iOS 6 visual style. There are no menus, quality switches, or buttons over the stream. When the Mac disconnects, the app returns to the waiting screen and continues accepting connections. The receiver starts automatically when the app returns to the foreground. Auto-lock is disabled while the app is open.
 
-Касание управляет мышью, два пальца прокручивают. Как в официальном iOS-клиенте,
-нажатие откладывается до отпускания, удержания 120 мс или движения больше 10 точек.
-Это отделяет короткий тап от перетаскивания и позволяет отменить нажатие при втором пальце. Звук остаётся на Mac.
-Автоматический поворот: 960×640 в альбомной ориентации, 640×960 в портретной.
-Ресивер повторно отправляет hello с текущими размерами по живому соединению; sender
-перестраивает рабочий стол. Для iPhone 4 в sender выбери размер **Native (1x)**:
-macOS может отвергать переключение маленького Retina-дисплея и откатывать ориентацию.
-Native использует полный кадр без уменьшения разрешения. Только H.264, цель 60 FPS.
-Курсор передаётся по TCP. Очередь ограничена тремя готовыми кадрами.
-HEVC и UDP-курсор не реализованы. Битрейт определяет настройка качества официального отправителя.
+Going to the Home screen or locking the device causes the app to exit cleanly. On iOS 6, this releases the system OpenGL cache before suspension. Reopening the app starts a new receiver automatically. The app does not request background execution.
 
-Иконка использует официальное изображение OpenDisplay со скруглением и стеклянным
-бликом в стиле iOS 6. Пользователь подтвердил её отображение после обновления SpringBoard.
+Touch controls the mouse pointer, and two fingers scroll. As in the official iOS client, the receiver delays mouse-down until the finger lifts, the touch lasts 120 ms, or the finger moves more than 10 points. This distinguishes a short tap from a drag and lets the receiver cancel a pending click when a second finger touches the screen. Audio stays on the Mac.
 
-## Скачать готовую сборку
+The display rotates automatically: 960×640 in landscape and 640×960 in portrait. The receiver sends a new `hello` with the current dimensions over the existing connection, and the sender reconfigures the desktop. For iPhone 4, select **Native (1x)** in the sender's display size settings. macOS may reject a resize of the small Retina virtual display and revert the orientation. Native mode renders the full frame without downscaling.
 
-[Релизы и IPA](https://github.com/IlieBanda/OpenDisplay-iPhone4/releases/latest).
-Для iPhone 4 с jailbreak и iOS 6.x; проверено на iOS 6.1.3.
-IPA подписан ad hoc: нужен установщик с поддержкой таких приложений на jailbreak.
-Проверенный способ установки — архив `OpenDisplay4-device.tar.gz` через SSH:
-скачай архив из релиза в папку `build/`, затем выполни `./tools/device.sh install`.
-Для этого способа сборка и SDK не нужны. Сначала запусти USB-туннель, как описано ниже.
+Video is H.264 only, with a 60 FPS target. Cursor updates travel over TCP, and the queue holds at most three decoded frames. HEVC and UDP cursor updates are not implemented. The quality setting in the official sender determines the bitrate.
 
-## Сборка на Mac
+The icon uses the official OpenDisplay artwork with rounded corners and an iOS 6-style glass highlight. Its appearance was confirmed after refreshing SpringBoard.
 
-Нужны Xcode Command Line Tools, `ldid`, Python 3 и FFmpeg с libx264.
-Старый SDK хранится только локально в `.deps/`:
+## Download a prebuilt release
+
+See the [latest release and IPA](https://github.com/IlieBanda/OpenDisplay-iPhone4/releases/latest). The build targets jailbroken iPhone 4 devices running iOS 6.x and was tested on iOS 6.1.3.
+
+The IPA is ad hoc signed and requires a jailbreak-compatible installer that supports such apps. The tested installation method uses the `OpenDisplay4-device.tar.gz` archive over SSH. Download it from the release into the `build/` directory, then run `./tools/device.sh install`. This method does not require building the app or installing the SDK. Start the USB tunnel first, as described below.
+
+## Build on macOS
+
+You need Xcode Command Line Tools, `ldid`, Python 3, and FFmpeg with libx264. The legacy SDK is kept locally in `.deps/`:
 
 ```sh
 ./tools/setup-sdk.sh
@@ -59,24 +38,19 @@ IPA подписан ad hoc: нужен установщик с поддержк
 ./tools/build.sh
 ```
 
-Для своего SDK можно задать `OD_IOS_SDK=/absolute/path/iPhoneOS6.1.sdk`.
-Готовые файлы: `build/OpenDisplay4.ipa`, `build/OpenDisplay4-device.tar.gz`.
-Сборка armv7 подписана ad hoc для jailbreak; это не App Store/TestFlight-сборка.
+To use your own SDK, set `OD_IOS_SDK=/absolute/path/iPhoneOS6.1.sdk`. Build outputs: `build/OpenDisplay4.ipa` and `build/OpenDisplay4-device.tar.gz`. The armv7 build is ad hoc signed for jailbroken devices. It is not an App Store or TestFlight build.
 
-Новый Apple linker теряет Thumb-биты в точке входа и ссылках на Objective-C методы
-при работе с этим старым SDK. Поэтому весь код собирается в ARM-режиме (`-marm`).
-Это исправление проверено на реальном A4; отсутствие новых dyld fixup chains также обязательно.
+With this legacy SDK, the modern Apple linker loses Thumb bits at the entry point and in references to Objective-C methods. All code is therefore compiled in ARM mode (`-marm`). This workaround was verified on real A4 hardware. Modern dyld chained fixups must also be absent.
 
-## Установка по USB/SSH
+## Install over USB/SSH
 
-На телефоне должен работать OpenSSH. Пароль вводится интерактивно и не сохраняется в исходниках.
-В отдельном терминале:
+OpenSSH must be running on the iPhone. The script prompts for the password interactively and does not store it in the source code. In a separate terminal, run:
 
 ```sh
 iproxy 2224:22
 ```
 
-Затем:
+Then run:
 
 ```sh
 ./tools/device.sh install
@@ -84,10 +58,9 @@ iproxy 2224:22
 ./tools/device.sh logs
 ```
 
-Приложение устанавливается в `/Applications/OpenDisplay4.app` и регистрируется на домашнем экране.
-Скрипт обновляет только это приложение. `OD_SSH_PORT` меняет локальный порт SSH-туннеля.
+The app is installed at `/Applications/OpenDisplay4.app` and registered on the Home screen. The script updates only this app. Set `OD_SSH_PORT` to change the local SSH tunnel port.
 
-## Проверка сетевого потока
+## Test the video stream
 
 ```sh
 iproxy 9004:9000
@@ -95,32 +68,18 @@ python3 tools/test_sender.py 127.0.0.1 --port 9004 --seconds 30
 python3 tools/test_sender.py 127.0.0.1 --port 9004 --seconds 30 --profile high
 ```
 
-Для Wi-Fi вместо 127.0.0.1 укажи адрес телефона, без `--port`.
-Другой отправитель не должен одновременно подключаться: по протоколу новое соединение заменяет старое.
-Для изолированных USB-тестов приложение можно запустить с аргументами
-`-ListenPort 9001`, а `iproxy` направить на 9001.
-Аргументы запуска не меняют сохранённые настройки обычного запуска.
+For Wi-Fi testing, replace 127.0.0.1 with the iPhone's IP address and omit `--port`. Do not connect a second sender at the same time: the protocol replaces the existing connection with the new one. For isolated USB tests, launch the app with `-ListenPort 9001` and point `iproxy` at port 9001 on the device. Launch arguments do not change the app's saved settings for normal startup.
 
-## Диагностика
+## Diagnostics
 
-Лог: `/var/mobile/Documents/OpenDisplay-iPhone4.log` при установленном через SSH приложении.
-Хранятся текущий лог до 1 MiB и предыдущий. Записываются символы декодера, SPS, ошибки,
-полученные/декодированные кадры, частота и время последнего декодирования.
-Время decode не является сквозной задержкой и не является медианой.
-Свойство VideoToolbox, подтверждающее аппаратное ускорение, недоступно на этой iOS;
-приложение не выдаёт успешное создание декодера за подтверждение этого свойства.
+When the app is installed over SSH, the log is written to `/var/mobile/Documents/OpenDisplay-iPhone4.log`. The current log is capped at 1 MiB, and the previous log is retained. The app logs decoder symbols, SPS data, errors, received and decoded frame counts, frame rate, and the most recent decode time. The decode time is neither an end-to-end latency measurement nor a median.
 
-Подробности: [заметки об исследовании](IPHONE4-NOTES.md), [проверки устройства](docs/DEVICE-TESTS.md).
+The VideoToolbox property that reports hardware acceleration is unavailable on this version of iOS. Successfully creating a decoder does not establish that hardware acceleration is active.
 
-## Источники и лицензия
+See the [research notes](IPHONE4-NOTES.md) and [physical device tests](docs/DEVICE-TESTS.md) for details.
 
-GPL-3.0, см. LICENSE. Протокол и официальная иконка:
-[peetzweg/opendisplay](https://github.com/peetzweg/opendisplay), ревизия
-`b9eec1f232fb5ea571c87e8392379a84f47b237f`.
-Интерфейс VideoToolbox до iOS 8 сверялся с
-[Kodi 16.1](https://github.com/xbmc/xbmc/blob/16.1-Jarvis/xbmc/cores/dvdplayer/DVDCodecs/Video/DllVideoToolBox.h).
-SDK получен из [growtopiajaw/iPhoneOS-SDK](https://github.com/growtopiajaw/iPhoneOS-SDK).
-Исходная архитектура одного слота готового изображения сверялась с
-[OpenDisplay-NX](https://github.com/IlieBanda/OpenDisplay-NX).
+## Credits and license
 
-Исходники Switch-клиента и установленный Mac-отправитель не изменялись.
+GPL-3.0. See [LICENSE](LICENSE). The protocol and official icon are from [peetzweg/opendisplay](https://github.com/peetzweg/opendisplay), revision `b9eec1f232fb5ea571c87e8392379a84f47b237f`. [Kodi 16.1](https://github.com/xbmc/xbmc/blob/16.1-Jarvis/xbmc/cores/dvdplayer/DVDCodecs/Video/DllVideoToolBox.h) was used as a reference for the pre-iOS 8 VideoToolbox interface. The SDK was sourced from [growtopiajaw/iPhoneOS-SDK](https://github.com/growtopiajaw/iPhoneOS-SDK). [OpenDisplay-NX](https://github.com/IlieBanda/OpenDisplay-NX) was used as a reference for the original single-slot design for decoded frames.
+
+Neither the Switch client's source code nor the installed Mac sender was modified.
