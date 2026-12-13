@@ -10,7 +10,7 @@ On an iPhone3,1 running iOS 6.1.3, the app receives and renders **960×640 video
 2. Connect the iPhone by cable, or connect it and the Mac to the same local network.
 3. Select **iPhone 4** in the official OpenDisplay app on the Mac.
 
-The **Ready to connect** screen follows the iOS 6 visual style. There are no menus, quality switches, or buttons over the stream. When the Mac disconnects, the app returns to the waiting screen and continues accepting connections. The receiver starts automatically when the app returns to the foreground. Auto-lock is disabled while the app is open.
+The **Ready to connect** screen follows the iOS 6 visual style. Tap **Settings & Help** on the waiting screen, or shake the phone while streaming. Settings include connection status, the device name shown on the Mac, a persistent performance-overlay toggle, a shareable connection log, and help. The settings use UIKit on iOS 6; Metal and modern per-app Local Network permission controls are not available. Quality stays in the Mac sender. When the Mac disconnects, the app returns to the waiting screen and continues accepting connections. The receiver starts automatically when the app returns to the foreground. Auto-lock is disabled while the app is open.
 
 Going to the Home screen or locking the device causes the app to exit cleanly. On iOS 6, this releases the system OpenGL cache before suspension. Reopening the app starts a new receiver automatically. The app does not request background execution.
 
@@ -18,9 +18,11 @@ Touch controls the mouse pointer, and two fingers scroll. As in the official iOS
 
 The display rotates automatically: 960×640 in landscape and 640×960 in portrait. The receiver sends a new `hello` with the current dimensions over the existing connection, and the sender reconfigures the desktop. For iPhone 4, select **Native (1x)** in the sender's display size settings. macOS may reject a resize of the small Retina virtual display and revert the orientation. Native mode renders the full frame without downscaling.
 
-Video is H.264 only, with a 60 FPS target. Cursor updates travel over TCP, and the queue holds at most three decoded frames. HEVC and UDP cursor updates are not implemented. The quality setting in the official sender determines the bitrate.
+Video is H.264 only, with a 60 FPS target. Cursor updates travel over TCP, and the receiver keeps only the newest decoded frame waiting for presentation. HEVC and UDP cursor updates are not implemented. The quality setting in the official sender determines the bitrate.
 
 The icon uses the official OpenDisplay artwork with rounded corners and an iOS 6-style glass highlight. Its appearance was confirmed after refreshing SpringBoard.
+
+The frame mailbox and cursor-session reset have host-side regression tests and were checked on iPhone3,1 / iOS 6.1.3 over USB. A new 640×960/60 test decoded 1,800/1,800 frames and submitted 1,739 presentations; five-second windows were approximately 55–60 FPS. A single-frame stream and cursor reset across replacement connections were also checked on the device. See the dated [test notes](docs/DEVICE-TESTS.md); the earlier measurements above describe the earlier build.
 
 ## Download a prebuilt release
 

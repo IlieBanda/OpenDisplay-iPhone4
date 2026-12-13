@@ -17,7 +17,7 @@
     NSMutableArray *_outbox;
     NSUInteger _outboxBytes, _generation;
     BOOL _running, _busy, _connected, _overflow, _portrait;
-    NSString *_identity;
+    NSString *_identity, *_serviceName, *_connectionStatus;
     double _keyframeAt;
 }
 - (void)payload:(const uint8_t *)bytes length:(size_t)length decoder:(ODLegacyDecoder *)decoder;
@@ -48,6 +48,8 @@ static int listener(uint16_t port) {
 - (id)init {
     if ((self = [super init])) {
         _outbox = [NSMutableArray array];
+        _serviceName = [[NSUserDefaults standardUserDefaults] stringForKey:@"deviceName"] ?: @"iPhone 4";
+        _connectionStatus = @"Waiting for a computer";
         _identity = [[NSUserDefaults standardUserDefaults] stringForKey:@"receiverID"];
         if (!_identity) {
             CFUUIDRef uuid = CFUUIDCreate(NULL); _identity = CFBridgingRelease(CFUUIDCreateString(NULL, uuid)); CFRelease(uuid);
@@ -58,7 +60,24 @@ static int listener(uint16_t port) {
 }
 - (BOOL)running { @synchronized(self) { return _running || _busy; } }
 - (BOOL)active:(NSUInteger)generation { @synchronized(self) { return _running && _generation == generation; } }
+- (NSString *)connectionStatus { @synchronized(self) { return _connectionStatus; } }
+- (NSString *)serviceName { @synchronized(self) { return _serviceName; } }
+- (void)setServiceName:(NSString *)name {
+    name = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    while ([name lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 63)
+        name = [name substringToIndex:[name rangeOfComposedCharacterSequenceAtIndex:name.length-1].location];
+    if (!name.length) name = @"iPhone 4";
+    NSUInteger generation;
+    @synchronized(self) {
+        if ([_serviceName isEqualToString:name]) return;
+        _serviceName = [name copy]; generation = _generation;
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:name forKey:@"deviceName"];
+    if (_service) { [_service stop]; _service = nil; [self advertise:generation]; }
+    [self sendControl:[self hello]];
+}
 - (void)status:(NSString *)message {
+    @synchronized(self) { _connectionStatus = [message copy]; }
     ODLog(@"%@", message);
     dispatch_async(dispatch_get_main_queue(), ^{ if (self.onStatus) self.onStatus(message); });
 }
@@ -72,7 +91,7 @@ static int listener(uint16_t port) {
 - (void)advertise:(NSUInteger)generation {
     if (![self active:generation]) return;
     _service = [[NSNetService alloc] initWithDomain:@"local." type:@"_opensidecar._tcp."
-                                             name:@"iPhone 4" port:9000];
+                                             name:self.serviceName port:9000];
     _service.delegate = self;
     [_service setTXTRecordData:[NSNetService dataFromTXTRecordDictionary:
                                @{@"id": [_identity dataUsingEncoding:NSUTF8StringEncoding],
@@ -94,7 +113,7 @@ static int listener(uint16_t port) {
 - (NSDictionary *)hello {
     BOOL portrait; @synchronized(self) { portrait = _portrait; }
     NSUInteger width = portrait ? 640 : 960, height = portrait ? 960 : 640, fps = 60;
-    return @{@"type": @"hello", @"pv": @3, @"id": _identity, @"device": @"iPhone 4",
+    return @{@"type": @"hello", @"pv": @3, @"id": _identity, @"device": self.serviceName,
              @"pixelsWide": @(width), @"pixelsHigh": @(height), @"scale": @2,
              @"panel": @{@"pixelsWide": @(width), @"pixelsHigh": @(height), @"scale": @2},
              @"displayMaxFrameRate": @(fps), @"maxEncodeWide": @(width), @"maxEncodeHigh": @(height),
@@ -133,7 +152,10 @@ static int listener(uint16_t port) {
         /* Unknown controls are ignored. */
         return;
     }
-    if (![decoder decode:bytes length:length] && CACurrentMediaTime()-_keyframeAt > 1) {
+    NSUInteger before = decoder.decodedFrames;
+    BOOL decoded = [decoder decode:bytes length:length];
+    if (!before && decoder.decodedFrames) [self status:@"Streaming H.264"];
+    if (!decoded && CACurrentMediaTime()-_keyframeAt > 1) {
         _keyframeAt = CACurrentMediaTime(); [self sendControl:@{@"type": @"kf"}];
         [self status:decoder.diagnostics ?: @"Waiting for SPS/PPS and an IDR keyframe."];
     }
@@ -148,7 +170,7 @@ static int listener(uint16_t port) {
         int server = listener(port);
         if (server < 0) { [self status:[NSString stringWithFormat:@"Cannot listen on TCP %u: %s", port, strerror(errno)]]; goto finished; }
         if (port == 9000) dispatch_async(dispatch_get_main_queue(), ^{ [self advertise:generation]; });
-        [self status:[NSString stringWithFormat:@"Ready on TCP %u. Choose iPhone 4 in OpenDisplay.",port]];
+        [self status:[NSString stringWithFormat:@"Ready on TCP %u. Choose this device in OpenDisplay.",port]];
         int peer = -1; ODFramer framer = {0}; ODFrameContext context = {self, decoder,0};
         NSData *pending = nil; size_t sent = 0;
         double lastRead = 0, lastPing = 0, lastStats = 0; NSUInteger lastFrames = 0, lastPresented = 0, basePresented = 0;
