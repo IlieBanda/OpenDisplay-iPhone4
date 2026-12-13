@@ -7,6 +7,8 @@
 @property(nonatomic, copy) void (^onCursor)(NSDictionary *);
 @property(nonatomic, copy) NSUInteger (^presentedFrames)(void);
 @property(nonatomic, readonly) BOOL running;
+@property(nonatomic, readonly) NSString *connectionStatus;
+@property(nonatomic, copy) NSString *serviceName;
 - (void)setPortrait:(BOOL)portrait;
 - (void)start;
 - (void)stop;

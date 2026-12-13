@@ -97,3 +97,40 @@ scroll verification requested from the user for 30 seconds.
 The user confirmed deferred-down touch handling works very well on iPhone 4.
 Then both scroll components were negated at the wire boundary at the user request;
 updated build installed and reopened. Switch migration notes: docs/SWITCH-TOUCH-FIX.md.
+
+
+## 2026-12-13 — frame mailbox, cursor reset and settings
+
+Device: iPhone3,1, jailbroken iOS 6.1.3 (10B329). Updated receiver built
+with the iOS 6.1 SDK and installed over USB/SSH. Tests used a separate
+TCP 9001 listener through usbmuxd; the official sender was not modified.
+
+- Host regression tests run the production frame-mailbox, display-tick,
+  cursor-delivery, name-validation and hello methods with host stubs. ASan
+  and UBSan passed, along with the existing wire-parser tests. UIKit,
+  CoreVideo and GLES are not exercised by those host stubs.
+- Full armv7 build, ad hoc signing and IPA/archive packaging passed.
+- USB, High@3.2, 640×960, 60 FPS input for 30 seconds: 1,800 sent,
+  received and decoded; 1,739 submitted presentations. Five-second
+  presentation windows: 55.20, 59.38, 55.03, 59.79, 58.00 and 59.42 FPS.
+  The device screenshot helper ran during the test, so this is not an
+  isolated performance benchmark. Latest reported decode times were
+  approximately 15.1–17.7 ms; these are neither medians nor end-to-end latency.
+- Exactly one Main@3.1 IDR at 640×960 was sent. A device screenshot showed
+  the blue test frame without a second video frame; the waiting screen
+  was hidden.
+- A sender with cursor sequence 1,000 was replaced while still connected.
+  The new connection sent its sprite and sequence 1 followed by one IDR.
+  A screenshot showed the new cursor at the requested normalized (0.75,
+  0.25) position. Host tests separately cover reset before/after sprite,
+  stale sequence rejection and buffer retain/release ownership.
+- The user opened Settings & Help on the device. Its UIKit table rendered
+  with readable status and device-name rows in the native iOS 6 style.
+  A resident-memory snapshot while settings were open was 13,885,440 bytes
+  (about 13.2 MiB); this is not a long-running leak test.
+
+The mailbox retains one latest decoded frame, rather than waiting for two
+and draining a FIFO. Fewer submitted presentations under a burst can be
+intentional: old decoded images are replaced before they become visible.
+No claim is made about exact 60 FPS, optical latency, a new Wi-Fi run,
+landscape rotation, or compatibility with every released sender version.

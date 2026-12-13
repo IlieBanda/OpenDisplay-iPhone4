@@ -3,6 +3,7 @@
 #import "ODReceiver.h"
 #import "ODVideoView.h"
 #import "ODLog.h"
+#import "ODSettingsController.h"
 
 @interface ODController : UIViewController
 @property(nonatomic,strong) ODReceiver *receiver;
@@ -11,6 +12,9 @@
 @property(nonatomic,strong) UILabel *titleLabel;
 @property(nonatomic,strong) UILabel *detailLabel;
 @property(nonatomic,strong) UIImageView *icon;
+@property(nonatomic,strong) UIButton *settingsButton;
+@property(nonatomic,strong) UILabel *statsLabel;
+@property(nonatomic,copy) NSString *lastStats;
 @end
 @implementation ODController
 - (void)loadView {
@@ -30,18 +34,29 @@
     self.titleLabel.shadowColor = [UIColor whiteColor]; self.titleLabel.shadowOffset = CGSizeMake(0,1);
     self.titleLabel.textAlignment = NSTextAlignmentCenter; [self.ready addSubview:self.titleLabel];
     self.detailLabel = [UILabel new]; self.detailLabel.backgroundColor = [UIColor clearColor];
-    self.detailLabel.text = @"Select iPhone 4 in OpenDisplay on your Mac.\nConnect over Wi-Fi or USB.";
+    self.detailLabel.text = [NSString stringWithFormat:@"Select %@ in OpenDisplay on your Mac.\nConnect over Wi-Fi or USB.",self.receiver.serviceName];
     self.detailLabel.font = [UIFont systemFontOfSize:14]; self.detailLabel.numberOfLines = 3;
     self.detailLabel.textColor = [UIColor colorWithWhite:0.35 alpha:1]; self.detailLabel.textAlignment = NSTextAlignmentCenter;
     self.detailLabel.shadowColor = [UIColor whiteColor]; self.detailLabel.shadowOffset = CGSizeMake(0,1);
     [self.ready addSubview:self.detailLabel];
+    self.settingsButton = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    [self.settingsButton setTitle:@"Settings & Help" forState:UIControlStateNormal];
+    [self.settingsButton addTarget:self action:@selector(showSettings) forControlEvents:UIControlEventTouchUpInside];
+    [self.ready addSubview:self.settingsButton];
+    self.statsLabel = [UILabel new]; self.statsLabel.font = [UIFont systemFontOfSize:11];
+    self.statsLabel.textColor = [UIColor whiteColor]; self.statsLabel.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
+    self.statsLabel.textAlignment = NSTextAlignmentCenter; self.statsLabel.userInteractionEnabled = NO;
+    self.statsLabel.hidden = ![[NSUserDefaults standardUserDefaults] boolForKey:@"showAnalytics"];
+    [self.video addSubview:self.statsLabel];
     __weak ODController *weakSelf = self;
+    self.receiver.onStats = ^(NSString *stats) { weakSelf.lastStats = stats; weakSelf.statsLabel.text = stats; };
     self.receiver.onImage = ^(CVPixelBufferRef image) { [weakSelf.video offerImage:image]; };
     self.receiver.onCursor = ^(NSDictionary *message) { [weakSelf.video offerCursor:message]; };
     self.receiver.presentedFrames = ^NSUInteger { return weakSelf.video.presentedFrames; };
     self.receiver.onStatus = ^(NSString *message) {
         if ([message hasPrefix:@"Disconnected"] || [message hasPrefix:@"Waiting"]) {
             [weakSelf.video clear]; weakSelf.ready.hidden = NO;
+            weakSelf.lastStats = nil; weakSelf.statsLabel.text = nil;
         } else if ([message hasPrefix:@"Cannot"] || [message hasPrefix:@"Bonjour failed"]) {
             weakSelf.detailLabel.text = message; weakSelf.ready.hidden = NO;
         }
@@ -59,6 +74,24 @@
     self.icon.frame = CGRectMake((b.size.width-57)/2,b.size.height/2-95,57,57);
     self.titleLabel.frame = CGRectMake(0,b.size.height/2-25,b.size.width,38);
     self.detailLabel.frame = CGRectMake(12,b.size.height/2+22,b.size.width-24,66);
+    self.settingsButton.frame = CGRectMake((b.size.width-180)/2,b.size.height-52,180,36);
+    self.statsLabel.frame = CGRectMake(0,b.size.height-22,b.size.width,22);
+}
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated]; [self becomeFirstResponder];
+    self.detailLabel.text = [NSString stringWithFormat:@"Select %@ in OpenDisplay on your Mac.\nConnect over Wi-Fi or USB.",self.receiver.serviceName];
+}
+- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event {
+    if (motion == UIEventSubtypeMotionShake) [self showSettings];
+    else [super motionEnded:motion withEvent:event];
+}
+- (void)showSettings {
+    if (self.presentedViewController) return;
+    ODSettingsController *settings = [[ODSettingsController alloc] initWithReceiver:self.receiver stats:self.lastStats];
+    __weak ODController *weakSelf = self;
+    settings.onOverlayChanged = ^(BOOL show) { weakSelf.statsLabel.hidden = !show; };
+    [self presentViewController:[[UINavigationController alloc] initWithRootViewController:settings] animated:YES completion:nil];
 }
 - (void)captureReady {
     UIGraphicsBeginImageContextWithOptions(self.ready.bounds.size,YES,2);

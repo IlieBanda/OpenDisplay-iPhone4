@@ -4,9 +4,8 @@
 #import <OpenGLES/ES2/glext.h>
 #include <math.h>
 @interface ODVideoView () {
-    CVPixelBufferRef _pending[3];
-    unsigned _queued;
-    BOOL _primed;
+    CVPixelBufferRef _pendingImage;
+    BOOL _cursorResetPending;
     CADisplayLink *_link;
     GLuint _program, _bgraProgram, _texture;
     GLint _bgraSampler;
@@ -117,13 +116,24 @@ static NSData *cursorPNG(id encoded) {
 - (void)offerImage:(CVPixelBufferRef)image {
     CVPixelBufferRetain(image);
     @synchronized(self) {
-        if (_queued == 3) { CVPixelBufferRelease(_pending[0]); _pending[0]=_pending[1]; _pending[1]=_pending[2]; _queued--; }
-        _pending[_queued++] = image;
+        if (_pendingImage) CVPixelBufferRelease(_pendingImage);
+        _pendingImage = image;
+    }
+}
+- (CVPixelBufferRef)takePendingImage {
+    @synchronized(self) {
+        CVPixelBufferRef image = _pendingImage; _pendingImage = NULL; return image;
     }
 }
 - (void)tick:(CADisplayLink *)link {
     NSDictionary *position, *sprite;
-    @synchronized(self) { position = _cursorPosition; _cursorPosition = nil; sprite = _cursorSprite; _cursorSprite = nil; }
+    @synchronized(self) {
+        if (_cursorResetPending) {
+            _cursorVisible = NO; _cursorSequence = 0; _cursorView.image = nil;
+            _cursorResetPending = NO;
+        }
+        position = _cursorPosition; _cursorPosition = nil; sprite = _cursorSprite; _cursorSprite = nil;
+    }
     if (sprite) {
         NSData *png = cursorPNG(sprite[@"png"]); UIImage *image = png ? [UIImage imageWithData:png] : nil;
         if (image) {
@@ -133,35 +143,31 @@ static NSData *cursorPNG(id encoded) {
         }
     }
     if (position) {
-        if ([position[@"type"] isEqual:@"cursorReset"]) { _cursorVisible = NO; _cursorSequence = 0; }
-        else {
-            double sequence = number(position[@"s"],0);
-            if (!position[@"s"] || sequence > _cursorSequence) {
-                if (sequence > 0 && sequence < UINT32_MAX) _cursorSequence = (NSUInteger)sequence;
-                _cursorX = MAX(0,MIN(1,number(position[@"x"],0))); _cursorY = MAX(0,MIN(1,number(position[@"y"],0)));
-                _cursorVisible = number(position[@"v"],0) != 0;
-            }
+        double sequence = number(position[@"s"],0);
+        if (!position[@"s"] || sequence > _cursorSequence) {
+            if (sequence > 0 && sequence < UINT32_MAX) _cursorSequence = (NSUInteger)sequence;
+            _cursorX = MAX(0,MIN(1,number(position[@"x"],0))); _cursorY = MAX(0,MIN(1,number(position[@"y"],0)));
+            _cursorVisible = number(position[@"v"],0) != 0;
         }
     }
     double w = _cursorW*_videoRect.size.width, h = _cursorH*_videoRect.size.height;
     _cursorView.frame = CGRectMake(_videoRect.origin.x+_cursorX*_videoRect.size.width-_cursorAX*w,
                                   _videoRect.origin.y+_cursorY*_videoRect.size.height-_cursorAY*h,w,h);
     _cursorView.hidden = !_hasImage || !_cursorVisible || !_cursorView.image;
-    BOOL pending; @synchronized(self) { if (_queued >= 2) _primed = YES; pending = _queued && _primed; }
+    BOOL pending; @synchronized(self) { pending = _pendingImage != NULL; }
     if (pending || _redraw) [self display];
 }
 - (void)offerCursor:(NSDictionary *)message {
     @synchronized(self) {
-        if ([message[@"type"] isEqual:@"cursorImg"]) _cursorSprite = message;
+        if ([message[@"type"] isEqual:@"cursorReset"]) {
+            _cursorResetPending = YES; _cursorPosition = _cursorSprite = nil;
+        } else if ([message[@"type"] isEqual:@"cursorImg"]) _cursorSprite = message;
         else _cursorPosition = message;
     }
 }
 - (void)layoutSubviews { [super layoutSubviews]; _redraw = YES; }
 - (void)glkView:(GLKView *)view drawInRect:(CGRect)rect {
-    CVPixelBufferRef image = NULL;
-    @synchronized(self) {
-        if (_queued && _primed) { image = _pending[0]; for (unsigned i=1;i<_queued;i++) _pending[i-1]=_pending[i]; _queued--; }
-    }
+    CVPixelBufferRef image = [self takePendingImage];
     [EAGLContext setCurrentContext:self.context];
     glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT);
     if (image && _program) {
@@ -276,7 +282,7 @@ static NSData *cursorPNG(id encoded) {
 - (void)clear {
     if (_finger && _downSent) [self emit:@"cancelled" touch:_finger];
     [self discardPendingDown]; _finger = nil; _scrolling = NO;
-    @synchronized(self) { for (unsigned i=0;i<_queued;i++) CVPixelBufferRelease(_pending[i]); _queued=0; _primed=NO; _cursorPosition = _cursorSprite = nil; }
+    @synchronized(self) { if (_pendingImage) CVPixelBufferRelease(_pendingImage); _pendingImage = NULL; _cursorResetPending = NO; _cursorPosition = _cursorSprite = nil; }
     _cursorVisible = NO; _cursorSequence = 0; _cursorView.hidden = YES;
     _hasImage = NO; _width = _height = 0; _videoRect = CGRectZero; _redraw = YES;
 }
@@ -284,7 +290,7 @@ static NSData *cursorPNG(id encoded) {
 - (void)pause { [self discardPendingDown]; _finger = nil; _scrolling = NO; _link.paused = YES; [EAGLContext setCurrentContext:self.context]; glFinish(); [EAGLContext setCurrentContext:nil]; }
 - (void)resume { _link.paused = NO; }
 - (void)dealloc {
-    [_holdTimer invalidate]; [_link invalidate]; for (unsigned i=0;i<_queued;i++) CVPixelBufferRelease(_pending[i]);
+    [_holdTimer invalidate]; [_link invalidate]; if (_pendingImage) CVPixelBufferRelease(_pendingImage);
     [EAGLContext setCurrentContext:self.context];
     if (_lumaTexture) CFRelease(_lumaTexture); if (_chromaTexture) CFRelease(_chromaTexture); if (_cache) CFRelease(_cache);
     if (_texture) glDeleteTextures(1,&_texture); if (_program) glDeleteProgram(_program); if (_bgraProgram) glDeleteProgram(_bgraProgram);
