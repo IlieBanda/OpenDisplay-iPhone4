@@ -46,17 +46,20 @@
     self.statsLabel = [UILabel new]; self.statsLabel.font = [UIFont systemFontOfSize:11];
     self.statsLabel.textColor = [UIColor whiteColor]; self.statsLabel.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
     self.statsLabel.textAlignment = NSTextAlignmentCenter; self.statsLabel.userInteractionEnabled = NO;
-    self.statsLabel.hidden = ![[NSUserDefaults standardUserDefaults] boolForKey:@"showAnalytics"];
+    self.statsLabel.hidden = YES;
     [self.video addSubview:self.statsLabel];
     __weak ODController *weakSelf = self;
-    self.receiver.onStats = ^(NSString *stats) { weakSelf.lastStats = stats; weakSelf.statsLabel.text = stats; };
+    self.receiver.onStats = ^(NSString *stats) {
+        weakSelf.lastStats = stats; weakSelf.statsLabel.text = stats;
+        weakSelf.statsLabel.hidden = !weakSelf.ready.hidden || !stats.length || ![[NSUserDefaults standardUserDefaults] boolForKey:@"showAnalytics"];
+    };
     self.receiver.onImage = ^(CVPixelBufferRef image) { [weakSelf.video offerImage:image]; };
     self.receiver.onCursor = ^(NSDictionary *message) { [weakSelf.video offerCursor:message]; };
     self.receiver.presentedFrames = ^NSUInteger { return weakSelf.video.presentedFrames; };
     self.receiver.onStatus = ^(NSString *message) {
         if ([message hasPrefix:@"Disconnected"] || [message hasPrefix:@"Waiting"]) {
             [weakSelf.video clear]; weakSelf.ready.hidden = NO;
-            weakSelf.lastStats = nil; weakSelf.statsLabel.text = nil;
+            weakSelf.lastStats = nil; weakSelf.statsLabel.text = nil; weakSelf.statsLabel.hidden = YES;
         } else if ([message hasPrefix:@"Cannot"] || [message hasPrefix:@"Bonjour failed"]) {
             weakSelf.detailLabel.text = message; weakSelf.ready.hidden = NO;
         }
@@ -90,7 +93,7 @@
     if (self.presentedViewController) return;
     ODSettingsController *settings = [[ODSettingsController alloc] initWithReceiver:self.receiver stats:self.lastStats];
     __weak ODController *weakSelf = self;
-    settings.onOverlayChanged = ^(BOOL show) { weakSelf.statsLabel.hidden = !show; };
+    settings.onOverlayChanged = ^(BOOL show) { weakSelf.statsLabel.hidden = !show || !weakSelf.ready.hidden || !weakSelf.lastStats.length; };
     [self presentViewController:[[UINavigationController alloc] initWithRootViewController:settings] animated:YES completion:nil];
 }
 - (void)captureReady {

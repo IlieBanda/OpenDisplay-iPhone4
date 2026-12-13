@@ -128,9 +128,16 @@ TCP 9001 listener through usbmuxd; the official sender was not modified.
   with readable status and device-name rows in the native iOS 6 style.
   A resident-memory snapshot while settings were open was 13,885,440 bytes
   (about 13.2 MiB); this is not a long-running leak test.
+- The user changed the name to `iPhone 4 QA` and enabled the performance
+  overlay. Both preferences survived an app restart; a subsequent hello
+  contained the new name and retained the receiver UUID. Device screenshots
+  verified that the overlay appears with live statistics during a stream
+  and is hidden on the waiting screen, including after disconnect.
+  The device changed orientation during the follow-up stream; this checks
+  local UIKit layout, not the full official-sender rotation matrix.
 
 The mailbox retains one latest decoded frame, rather than waiting for two
 and draining a FIFO. Fewer submitted presentations under a burst can be
 intentional: old decoded images are replaced before they become visible.
 No claim is made about exact 60 FPS, optical latency, a new Wi-Fi run,
-landscape rotation, or compatibility with every released sender version.
+the full sender-driven rotation matrix, or compatibility with every released sender version.
